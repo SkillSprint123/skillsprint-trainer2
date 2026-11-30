@@ -8,7 +8,7 @@ export default defineConfig([
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    files: ['jest.config.cjs'],
+    files: ['jest.config.cjs', 'scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {

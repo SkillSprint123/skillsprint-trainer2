@@ -1,5 +1,4 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { mount } from './index'
 
 const container = document.getElementById('root')
 
@@ -7,10 +6,9 @@ if (!container) {
   throw new Error('Trainer root element is missing')
 }
 
-createRoot(container).render(
-  <StrictMode>
-    <main>
-      <h1>SkillSprint Trainer</h1>
-    </main>
-  </StrictMode>,
-)
+mount(container, {
+  basePath: '/',
+  apiBaseUrl: '/api',
+  user: null,
+  navigate: (path) => window.location.assign(path),
+})
