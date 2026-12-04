@@ -3,6 +3,9 @@ module.exports = {
   testEnvironment: 'jsdom',
   globals: { IS_REACT_ACT_ENVIRONMENT: true },
   testMatch: ['<rootDir>/tests/**/*.test.{ts,tsx}'],
+  moduleNameMapper: {
+    '\\.(svg|woff2)(\\?inline)?$': '<rootDir>/tests/fixtures/asset.ts',
+  },
   transform: {
     '^.+\\.tsx?$': [
       'babel-jest',

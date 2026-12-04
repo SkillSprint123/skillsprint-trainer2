@@ -7,8 +7,12 @@ import {
 import { StrictMode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
+import { StyleScope } from './styles/StyleScope'
+import { TrainerScreen } from './ui/TrainerScreen/TrainerScreen'
 
 export const contractVersion = 1 as const
+
+let instanceCount = 0
 
 export function mount(
   element: HTMLElement,
@@ -19,6 +23,11 @@ export function mount(
 
   const scope = element.ownerDocument.createElement('div')
   scope.dataset.skillsprintTrainer = ''
+  const styleTarget = element.ownerDocument.createElement('div')
+  styleTarget.hidden = true
+  styleTarget.dataset.trainerStyles = ''
+  const reactHost = element.ownerDocument.createElement('div')
+  scope.append(styleTarget, reactHost)
   element.append(scope)
 
   let root: Root | undefined
@@ -28,18 +37,24 @@ export function mount(
     try {
       mountedRoot?.unmount()
     } finally {
+      styleTarget.replaceChildren()
+      scope.replaceChildren()
       scope.remove()
     }
   }
 
   try {
-    const mountedRoot = createRoot(scope)
+    const mountedRoot = createRoot(reactHost, {
+      identifierPrefix: `skillsprint-trainer-${++instanceCount}-`,
+    })
     root = mountedRoot
     // Commit the initial render before the host treats the module as ready.
     flushSync(() => {
       mountedRoot.render(
         <StrictMode>
-          <p>SkillSprint Trainer</p>
+          <StyleScope target={styleTarget}>
+            <TrainerScreen />
+          </StyleScope>
         </StrictMode>,
       )
     })

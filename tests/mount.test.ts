@@ -29,21 +29,37 @@ test('exports contract v1 and cleans up independent instances', async () => {
   const [firstScope, secondScope] = host.querySelectorAll(
     '[data-skillsprint-trainer]',
   )
-  expect(firstScope?.textContent).toBe('SkillSprint Trainer')
-  expect(secondScope?.textContent).toBe('SkillSprint Trainer')
+  const firstStyles = firstScope?.querySelector('[data-trainer-styles]')
+  const secondStyles = secondScope?.querySelector('[data-trainer-styles]')
+  expect(firstStyles?.querySelector('style')?.textContent).toContain(
+    '@font-face',
+  )
+  expect(secondStyles?.querySelector('style')?.textContent).toContain(
+    '@font-face',
+  )
+  const radio = firstScope?.querySelector<HTMLInputElement>(
+    'input[type="radio"]',
+  )
+  act(() => radio?.click())
+  expect(radio?.checked).toBe(true)
+  expect(firstScope?.querySelector('button')?.disabled).toBe(false)
+  expect(secondScope?.querySelector('button')?.disabled).toBe(true)
 
   act(() => {
     first.unmount()
     first.unmount()
   })
   expect(firstScope?.childElementCount).toBe(0)
+  expect(firstStyles?.childElementCount).toBe(0)
   expect(Array.from(host.children)).toEqual([sibling, secondScope])
-  expect(secondScope?.textContent).toBe('SkillSprint Trainer')
+  expect(secondStyles?.querySelector('style')).not.toBeNull()
+  expect(secondScope?.querySelectorAll('input[type="radio"]')).toHaveLength(4)
 
   act(() => {
     second.unmount()
   })
   expect(Array.from(host.children)).toEqual([sibling])
+  expect(secondStyles?.childElementCount).toBe(0)
 })
 
 test('rejects invalid context before changing the DOM', () => {

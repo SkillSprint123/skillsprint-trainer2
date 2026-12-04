@@ -8,7 +8,10 @@ test('mounts Trainer from the standalone entry', async () => {
     await import('../src/main')
   })
 
-  expect(
-    document.querySelector('#root > [data-skillsprint-trainer]')?.textContent,
-  ).toBe('SkillSprint Trainer')
+  const trainer = document.querySelector('#root > [data-skillsprint-trainer]')
+  expect(trainer?.querySelector('h2')?.textContent).toBe(
+    'Что сохраняет функция, образующая замыкание?',
+  )
+  expect(trainer?.querySelectorAll('input[type="radio"]')).toHaveLength(4)
+  expect(trainer?.querySelector('button')?.disabled).toBe(true)
 })
