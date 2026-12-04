@@ -53,7 +53,7 @@ export function mount(
       mountedRoot.render(
         <StrictMode>
           <StyleScope target={styleTarget}>
-            <TrainerScreen />
+            <TrainerScreen apiBaseUrl={context.apiBaseUrl} />
           </StyleScope>
         </StrictMode>,
       )

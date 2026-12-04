@@ -5,7 +5,7 @@ import { useCss } from '../../styles/useCss'
 import { AnswerOption } from '../AnswerOption/AnswerOption'
 import { createQuestionCardStyles } from './styles'
 
-const letters = ['A', 'B', 'C', 'D']
+const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
 export function QuestionCard({
   question,
@@ -13,32 +13,45 @@ export function QuestionCard({
   total,
   selectedOptionId,
   result,
+  pending,
+  error,
   headingRef,
   onSelect,
   onAction,
+  onRestart,
 }: {
   question: Question
   position: number
   total: number
   selectedOptionId: number | null
   result: boolean | null
+  pending: boolean
+  error: string | null
   headingRef: RefObject<HTMLHeadingElement>
   onSelect: (id: number) => void
   onAction: () => void
+  onRestart: () => void
 }) {
   const questionId = useId()
-  const styles = createQuestionCardStyles(useCss(), position / total, result)
+  const styles = createQuestionCardStyles(
+    useCss(),
+    position / total,
+    result,
+    error !== null,
+  )
   const checked = result !== null
-  const action = !checked
-    ? 'Проверить ответ'
-    : position === total
-      ? 'Завершить'
-      : 'Следующий вопрос'
+  let action = 'Проверить ответ'
+  if (checked) action = position === total ? 'Завершить' : 'Следующий вопрос'
+  else if (pending) action = 'Проверяем…'
+  else if (error) action = 'Повторить проверку'
   const feedback = checked
     ? result
       ? 'Верно!'
       : 'Неверно'
-    : 'Понимание важнее скорости'
+    : (error ??
+      (pending
+        ? 'Ждём результат проверки с сервера…'
+        : 'Понимание важнее скорости'))
 
   return (
     <section className={styles.card} aria-labelledby={questionId}>
@@ -69,14 +82,14 @@ export function QuestionCard({
       <fieldset
         className={styles.options}
         aria-labelledby={questionId}
-        disabled={checked}
+        disabled={checked || pending || error !== null}
       >
         {question.options.map((option, index) => (
           <AnswerOption
             key={option.id}
             option={option}
             name={questionId}
-            letter={letters[index]}
+            letter={letters[index] ?? String(index + 1)}
             selected={option.id === selectedOptionId}
             result={result}
             onSelect={onSelect}
@@ -84,13 +97,13 @@ export function QuestionCard({
         ))}
       </fieldset>
       <div className={styles.actions}>
-        <p className={styles.feedback} role="status">
+        <p className={styles.feedback} role={error ? 'alert' : 'status'}>
           {feedback}
         </p>
         <button
           type="button"
           className={styles.button}
-          disabled={selectedOptionId === null}
+          disabled={selectedOptionId === null || pending}
           onClick={onAction}
         >
           {action}
@@ -99,6 +112,11 @@ export function QuestionCard({
           </span>
         </button>
       </div>
+      {(pending || error) && (
+        <button type="button" className={styles.restart} onClick={onRestart}>
+          Начать заново
+        </button>
+      )}
     </section>
   )
 }

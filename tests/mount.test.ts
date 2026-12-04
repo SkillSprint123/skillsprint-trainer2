@@ -9,7 +9,7 @@ import * as trainer from '../src/index'
 
 const context: NanoContext = {
   basePath: '/skillsprint/trainer',
-  apiBaseUrl: '/api/go',
+  apiBaseUrl: '/api',
   user: { id: '42', displayName: 'Demo' },
   navigate() {},
 }

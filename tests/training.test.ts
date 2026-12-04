@@ -1,7 +1,10 @@
 import { expect, test } from '@jest/globals'
 import { isCorrectAnswer, questions } from '../src/model/demoQuestions'
 import { demoQuestionsSchema } from '../src/model/schemas'
-import { initialTraining, trainingReducer } from '../src/model/training'
+import { createTraining, trainingReducer } from '../src/model/training'
+
+const demo = { sessionId: null, questions }
+const initialTraining = createTraining(demo)
 
 test('exposes three JavaScript questions with four distinct options and no key', () => {
   expect(questions).toHaveLength(3)
@@ -77,7 +80,11 @@ test('requires a valid selection and scores each answer only once', () => {
     type: 'select',
     optionId: 12,
   })
-  const checked = trainingReducer(changedChoice, { type: 'check' })
+  const checking = trainingReducer(changedChoice, { type: 'check' })
+  const checked = trainingReducer(checking, {
+    type: 'checked',
+    isCorrect: true,
+  })
   expect(checked).toMatchObject({
     phase: 'checked',
     selectedOptionId: 12,
@@ -85,6 +92,9 @@ test('requires a valid selection and scores each answer only once', () => {
     correctCount: 1,
   })
   expect(trainingReducer(checked, { type: 'check' })).toBe(checked)
+  expect(trainingReducer(checked, { type: 'checked', isCorrect: true })).toBe(
+    checked,
+  )
   expect(trainingReducer(checked, { type: 'select', optionId: 11 })).toBe(
     checked,
   )
@@ -100,9 +110,12 @@ test('progresses through three questions, counts mixed results and restarts', ()
     })
     state = trainingReducer(state, { type: 'select', optionId })
     state = trainingReducer(state, { type: 'check' })
+    state = trainingReducer(state, { type: 'checked', isCorrect: index !== 1 })
     expect(state).toMatchObject({ phase: 'checked', isCorrect: index !== 1 })
     state = trainingReducer(state, { type: 'advance' })
   }
-  expect(state).toEqual({ phase: 'finished', index: 2, correctCount: 2 })
-  expect(trainingReducer(state, { type: 'restart' })).toBe(initialTraining)
+  expect(state).toMatchObject({ phase: 'finished', index: 2, correctCount: 2 })
+  expect(trainingReducer(state, { type: 'loaded', training: demo })).toEqual(
+    initialTraining,
+  )
 })

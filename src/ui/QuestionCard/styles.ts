@@ -1,5 +1,5 @@
 import type { css } from 'goober'
-import { actionButton, panel } from '../../styles/styles'
+import { actionButton, focusOutline, panel } from '../../styles/styles'
 import { tokens } from '../../styles/tokens'
 
 const colors = tokens.colors
@@ -8,6 +8,7 @@ export function createQuestionCardStyles(
   generate: typeof css,
   progress: number,
   result: boolean | null,
+  failed: boolean,
 ) {
   return {
     card: generate(panel),
@@ -74,15 +75,17 @@ export function createQuestionCardStyles(
     }),
     feedback: generate({
       margin: 0,
-      color:
-        result === null
+      color: failed
+        ? colors.incorrect.text
+        : result === null
           ? colors.muted
           : result
             ? colors.correct.text
             : colors.incorrect.text,
       fontSize: '12px',
       lineHeight: '18px',
-      fontWeight: result === null ? 400 : 600,
+      fontWeight: result === null && !failed ? 400 : 600,
+      overflowWrap: 'anywhere',
     }),
     button: generate({
       ...actionButton,
@@ -94,6 +97,19 @@ export function createQuestionCardStyles(
       flex: '0 0 17px',
       height: '17px',
       '& > img': { display: 'block', maxWidth: 'none' },
+    }),
+    restart: generate({
+      display: 'block',
+      margin: '14px 0 0 auto',
+      padding: '4px 0',
+      border: 0,
+      background: 'transparent',
+      color: colors.accent,
+      textDecoration: 'underline',
+      font: 'inherit',
+      fontSize: '14px',
+      cursor: 'pointer',
+      '&:focus-visible': focusOutline,
     }),
   }
 }
