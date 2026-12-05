@@ -13,8 +13,46 @@ import { TrainerScreen } from './ui/TrainerScreen/TrainerScreen'
 export const contractVersion = 1 as const
 
 let instanceCount = 0
+let standaloneInstance: NanoInstance | undefined
 
-export function mount(
+function mountStandalone(
+  element: HTMLElement,
+  navigate: NanoContext['navigate'],
+): NanoInstance {
+  return mountTrainer(element, {
+    basePath: element.ownerDocument.location.pathname,
+    apiBaseUrl: '/api',
+    user: null,
+    navigate,
+  })
+}
+
+// Fire.app reads the app component from the default export's default property.
+export default { default: mountStandalone }
+
+type FireAppMount = [
+  app: typeof mountStandalone,
+  element: HTMLElement,
+  navigation: { push: NanoContext['navigate'] },
+]
+
+export function mount(...args: FireAppMount): void
+export function mount(element: HTMLElement, context: NanoContext): NanoInstance
+export function mount(...args: [HTMLElement, NanoContext] | FireAppMount) {
+  if (args.length === 2) return mountTrainer(...args)
+
+  const [app, element, { push }] = args
+  unmount()
+  standaloneInstance = app(element, push)
+}
+
+export function unmount() {
+  const instance = standaloneInstance
+  standaloneInstance = undefined
+  return instance?.unmount()
+}
+
+function mountTrainer(
   element: HTMLElement,
   context: NanoContext,
 ): NanoInstance {

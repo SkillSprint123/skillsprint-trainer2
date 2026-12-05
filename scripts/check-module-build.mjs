@@ -34,10 +34,23 @@ try {
   assert.equal(container.querySelector('button')?.disabled, true)
   const styleTarget = container.querySelector('[data-trainer-styles]')
   assert.ok(styleTarget?.querySelector('style'))
+  const standalone = window.document.createElement('div')
+  window.document.body.append(standalone)
+  const app = module.default?.default
+  assert.equal(typeof app, 'function')
+  await module.mount(app, standalone, { push() {} })
+  assert.equal(
+    standalone.querySelector('h2')?.textContent,
+    container.querySelector('h2')?.textContent,
+  )
+  await module.unmount()
+  assert.equal(standalone.childElementCount, 0)
+  assert.ok(container.querySelector('h2'))
+
   await instance.unmount()
   assert.equal(container.childElementCount, 0)
   assert.equal(styleTarget.childElementCount, 0)
-  console.log('SystemJS imported Trainer v1, mounted it and cleaned up its DOM')
+  console.log('SystemJS mounted Trainer through the nano and Fire.app entries')
 } catch (error) {
   console.error(error.stack ?? error)
   process.exitCode = 1
