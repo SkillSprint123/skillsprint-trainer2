@@ -52,6 +52,27 @@ export function createQuestionCardStyles(
       fontWeight: 600,
       fontOpticalSizing: 'none',
       overflowWrap: 'anywhere',
+      whiteSpace: 'pre-wrap',
+    }),
+    selectionHint: generate({
+      margin: '-12px 0 12px',
+      color: colors.muted,
+      fontSize: '13px',
+      lineHeight: '20px',
+    }),
+    review: generate({
+      marginBottom: '14px',
+      padding: '12px 14px',
+      borderRadius: '12px',
+      backgroundColor: result ? colors.correct.background : colors.selected,
+      color: colors.text,
+      '& h3': { margin: '0 0 4px', fontSize: '15px', lineHeight: '22px' },
+      '& p': {
+        margin: 0,
+        fontSize: '14px',
+        lineHeight: '21px',
+        whiteSpace: 'pre-wrap',
+      },
     }),
     options: generate({
       display: 'flex',
@@ -90,7 +111,8 @@ export function createQuestionCardStyles(
     button: generate({
       ...actionButton,
       minWidth: '176px',
-      [tokens.narrow]: { minWidth: 0 },
+      marginLeft: 'auto',
+      [tokens.narrow]: { minWidth: 0, marginLeft: 0 },
     }),
     icon: generate({
       display: 'block',

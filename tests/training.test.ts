@@ -87,7 +87,7 @@ test('requires a valid selection and scores each answer only once', () => {
   })
   expect(checked).toMatchObject({
     phase: 'checked',
-    selectedOptionId: 12,
+    selectedOptionIds: [12],
     isCorrect: true,
     correctCount: 1,
   })
@@ -106,7 +106,7 @@ test('progresses through three questions, counts mixed results and restarts', ()
     expect(state).toMatchObject({
       phase: 'answering',
       index,
-      selectedOptionId: null,
+      selectedOptionIds: [],
     })
     state = trainingReducer(state, { type: 'select', optionId })
     state = trainingReducer(state, { type: 'check' })

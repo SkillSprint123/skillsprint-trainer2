@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { StyleScope } from './styles/StyleScope'
 import { TrainerScreen } from './ui/TrainerScreen/TrainerScreen'
+import { readTrainerEntry } from './model/trainerEntry'
 
 export const contractVersion = 1 as const
 
@@ -58,6 +59,21 @@ function mountTrainer(
 ): NanoInstance {
   nanoElementSchema.parse(element)
   assertNanoContext(context)
+  const view = element.ownerDocument.defaultView
+  const mountedPath = view?.location.pathname
+  const entry = readTrainerEntry(view?.location.search ?? '')
+
+  function clearLinkedSession() {
+    if (!view || entry.sessionId === undefined) return
+    const url = new URL(view.location.href)
+    if (
+      url.pathname !== mountedPath ||
+      url.searchParams.get('session') !== String(entry.sessionId)
+    )
+      return
+    url.searchParams.delete('session')
+    view.history.replaceState(view.history.state, '', url)
+  }
 
   const scope = element.ownerDocument.createElement('div')
   scope.dataset.skillsprintTrainer = ''
@@ -91,7 +107,11 @@ function mountTrainer(
       mountedRoot.render(
         <StrictMode>
           <StyleScope target={styleTarget}>
-            <TrainerScreen apiBaseUrl={context.apiBaseUrl} />
+            <TrainerScreen
+              apiBaseUrl={context.apiBaseUrl}
+              entry={entry}
+              clearLinkedSession={clearLinkedSession}
+            />
           </StyleScope>
         </StrictMode>,
       )

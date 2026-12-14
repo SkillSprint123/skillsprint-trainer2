@@ -89,6 +89,28 @@ test('accepts a smaller set when the server has fewer than three questions', asy
   })
 })
 
+test('reads an existing session for a launch from the plan', async () => {
+  const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json({
+      id: 21,
+      status: 'active',
+      total_questions: 2,
+      answered_questions: 1,
+      correct_answers: 1,
+      current_position: 2,
+      questions: [practiceQuestion(5, 1), practiceQuestion(6, 2)],
+    }),
+  )
+  const { signal } = new AbortController()
+  const saved = await api.loadPractice(21, signal)
+  expect(saved.progress).toEqual({ nextIndex: 1, correctCount: 1 })
+  expect(fetch).toHaveBeenCalledWith('/api/go/practice-sessions/21', {
+    cache: 'no-store',
+    credentials: 'include',
+    signal,
+  })
+})
+
 test('checks one answer using the provided session, question and option IDs', async () => {
   const fetch = jest
     .spyOn(globalThis, 'fetch')
@@ -110,6 +132,113 @@ test('checks one answer using the provided session, question and option IDs', as
         'X-SkillSprint-Request': '1',
       },
       body: JSON.stringify({ option_id: 52, session_id: 21 }),
+      signal,
+    },
+  )
+})
+
+test('sends generation settings and decodes feedback for a set of checked options', async () => {
+  const topic = 'Интерфейсы Go'
+  const ids = [51, 52, 53, 54]
+  const questions = [5, 6, 7].map((id, index) => ({
+    ...practiceQuestion(id, index + 1),
+    topic,
+    difficulty: 'middle',
+    multiple: true,
+    options: ids.map((_, option) => ({
+      id: id * 10 + option + 1,
+      position: option + 1,
+      question_id: id,
+      text: `Вариант ${option + 1}`,
+    })),
+  }))
+  const review = {
+    is_correct: false,
+    explanation: 'Сверь набор методов.',
+    topic: 'Интерфейсы в Go',
+    sources: [
+      {
+        title: 'Interfaces',
+        publisher: 'Go',
+        url: 'https://go.dev/doc/effective_go#interfaces',
+      },
+    ],
+    plan_task_id: 45,
+    options: ids.map((id) => ({
+      option_id: id,
+      selected: id === 51 || id === 54,
+      is_correct: id === 51 || id === 53,
+      explanation: `Причина для ${id}`,
+    })),
+  }
+  const fetch = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(
+      Response.json({
+        id: 21,
+        status: 'active',
+        total_questions: 3,
+        questions,
+      }),
+    )
+    .mockResolvedValueOnce(Response.json(review))
+    .mockResolvedValueOnce(Response.json(review))
+  const { signal } = new AbortController()
+  await expect(
+    api.startGeneratedPractice({ topic, difficulty: 'middle' }, signal),
+  ).resolves.toMatchObject({
+    id: 21,
+    questions: questions.map(({ id }) => ({
+      id,
+      topic,
+      difficulty: 'middle',
+      multiple: true,
+    })),
+  })
+  expect(fetch.mock.calls[0][1]?.body).toBe(
+    JSON.stringify({
+      mode: 'generated',
+      topic,
+      difficulty: 'middle',
+      count: 3,
+    }),
+  )
+
+  const selection = { sessionId: 21, questionId: 5, optionIds: [51, 54] }
+  const result = await api.checkGeneratedAnswer(selection, ids, signal)
+  expect(result).toMatchObject({
+    topic: 'Интерфейсы в Go',
+    sources: review.sources,
+    planTaskId: 45,
+  })
+  expect(fetch.mock.calls[1][0]).toBe('/api/go/practice-sessions/21/answers')
+  expect(fetch.mock.calls[1][1]?.body).toBe(
+    JSON.stringify({ question_id: 5, option_ids: [51, 54] }),
+  )
+  expect(result.options[2]).toEqual({
+    id: 53,
+    selected: false,
+    isCorrect: true,
+    explanation: 'Причина для 53',
+  })
+  await expect(
+    api.checkGeneratedAnswer({ ...selection, optionIds: [51] }, ids, signal),
+  ).rejects.toBeInstanceOf(InvalidTrainerResponseError)
+})
+
+test('saves a review topic associated with the answered question', async () => {
+  const fetch = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(Response.json({ plan_task_id: 45 }))
+  const { signal } = new AbortController()
+  await expect(api.saveTopic(21, 5, signal)).resolves.toBe(45)
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/go/practice-sessions/21/plan-topics/5',
+    {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'X-SkillSprint-Request': '1' },
+      body: undefined,
       signal,
     },
   )

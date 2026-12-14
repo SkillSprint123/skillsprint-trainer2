@@ -1,44 +1,56 @@
-import { useId, type RefObject } from 'react'
+import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
 import arrow from '../../assets/arrow-right.svg?inline'
-import type { Question } from '../../model/types'
+import type { PracticeReview, Question, TopicSave } from '../../model/types'
 import { useCss } from '../../styles/useCss'
 import { AnswerOption } from '../AnswerOption/AnswerOption'
+import { ReviewMaterials } from './ReviewMaterials'
 import { createQuestionCardStyles } from './styles'
 
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+const levelNames = { junior: 'Junior', middle: 'Middle', senior: 'Senior' }
 
 export function QuestionCard({
   question,
   position,
   total,
-  selectedOptionId,
+  selectedOptionIds,
   result,
+  review,
+  topicSave,
   pending,
   error,
   headingRef,
   onSelect,
   onAction,
   onRestart,
+  onSaveTopic,
 }: {
   question: Question
   position: number
   total: number
-  selectedOptionId: number | null
+  selectedOptionIds: readonly number[]
   result: boolean | null
+  review?: PracticeReview
+  topicSave?: TopicSave
   pending: boolean
   error: string | null
   headingRef: RefObject<HTMLHeadingElement>
   onSelect: (id: number) => void
   onAction: () => void
   onRestart: () => void
+  onSaveTopic: () => void
 }) {
   const questionId = useId()
+  const reviewTitle = useRef<HTMLHeadingElement>(null)
   const styles = createQuestionCardStyles(
     useCss(),
     position / total,
     result,
     error !== null,
   )
+  useLayoutEffect(() => {
+    if (review) reviewTitle.current?.focus()
+  }, [review])
   const checked = result !== null
   let action = 'Проверить ответ'
   if (checked) action = position === total ? 'Завершить' : 'Следующий вопрос'
@@ -56,7 +68,10 @@ export function QuestionCard({
   return (
     <section className={styles.card} aria-labelledby={questionId}>
       <div className={styles.meta}>
-        <span className={styles.topic}>{question.topic}</span>
+        <span className={styles.topic}>
+          {question.topic}
+          {question.difficulty && ` · ${levelNames[question.difficulty]}`}
+        </span>
         <span>
           Вопрос {position} из {total}
         </span>
@@ -79,6 +94,19 @@ export function QuestionCard({
       >
         {question.text}
       </h2>
+      {review && (
+        <div className={styles.review}>
+          <h3 ref={reviewTitle} tabIndex={-1}>
+            {review.isCorrect
+              ? 'Все варианты выбраны верно'
+              : 'Есть ошибки в выборе'}
+          </h3>
+          <p>{review.explanation}</p>
+        </div>
+      )}
+      {!checked && question.multiple && (
+        <p className={styles.selectionHint}>Отметь все подходящие варианты.</p>
+      )}
       <fieldset
         className={styles.options}
         aria-labelledby={questionId}
@@ -90,20 +118,31 @@ export function QuestionCard({
             option={option}
             name={questionId}
             letter={letters[index] ?? String(index + 1)}
-            selected={option.id === selectedOptionId}
+            selected={selectedOptionIds.includes(option.id)}
             result={result}
+            multiple={question.multiple}
+            review={review?.options.find((item) => item.id === option.id)}
             onSelect={onSelect}
           />
         ))}
       </fieldset>
+      {review && (
+        <ReviewMaterials
+          review={review}
+          topicSave={topicSave}
+          onSave={onSaveTopic}
+        />
+      )}
       <div className={styles.actions}>
-        <p className={styles.feedback} role={error ? 'alert' : 'status'}>
-          {feedback}
-        </p>
+        {(!question.multiple || pending || error) && (
+          <p className={styles.feedback} role={error ? 'alert' : 'status'}>
+            {feedback}
+          </p>
+        )}
         <button
           type="button"
           className={styles.button}
-          disabled={selectedOptionId === null || pending}
+          disabled={selectedOptionIds.length === 0 || pending}
           onClick={onAction}
         >
           {action}
@@ -112,9 +151,9 @@ export function QuestionCard({
           </span>
         </button>
       </div>
-      {(pending || error) && (
+      {(question.multiple || pending || error) && (
         <button type="button" className={styles.restart} onClick={onRestart}>
-          Начать заново
+          {question.multiple ? 'К настройкам тренировки' : 'Начать заново'}
         </button>
       )}
     </section>

@@ -1,47 +1,68 @@
-import type { Question } from './types'
+import type { PracticeReview, Question } from './types'
 
 type TrainingQuestions = {
   sessionId: number | null
   questions: readonly Question[]
 }
 
+type LoadedTraining = TrainingQuestions & {
+  progress?: { nextIndex: number | null; correctCount: number }
+}
+
 type TrainingRound = TrainingQuestions & {
   index: number
   correctCount: number
 } & (
-    | { phase: 'answering'; selectedOptionId: number | null }
-    | { phase: 'checking'; selectedOptionId: number }
-    | { phase: 'checkFailed'; selectedOptionId: number; message: string }
-    | { phase: 'checked'; selectedOptionId: number; isCorrect: boolean }
+    | { phase: 'answering'; selectedOptionIds: number[] }
+    | { phase: 'checking'; selectedOptionIds: number[] }
+    | { phase: 'checkFailed'; selectedOptionIds: number[]; message: string }
+    | {
+        phase: 'checked'
+        selectedOptionIds: number[]
+        isCorrect: boolean
+        review?: PracticeReview
+      }
     | { phase: 'finished' }
   )
 
 type TrainingState =
   | TrainingRound
+  | { phase: 'setup' }
   | { phase: 'loading' }
   | { phase: 'empty' }
   | { phase: 'loadFailed'; message: string }
 
 type TrainingAction =
+  | { type: 'setup' }
   | { type: 'load' }
-  | { type: 'loaded'; training: TrainingQuestions | null }
+  | { type: 'loaded'; training: LoadedTraining | null }
   | { type: 'loadFailed'; message: string }
   | { type: 'select'; optionId: number }
   | { type: 'check' }
-  | { type: 'checked'; isCorrect: boolean }
+  | { type: 'checked'; isCorrect: boolean; review?: PracticeReview }
   | { type: 'checkFailed'; message: string }
   | { type: 'advance' }
 
-export function createTraining(
-  training: TrainingQuestions | null,
-): TrainingState {
+export function createTraining(training: LoadedTraining | null): TrainingState {
   if (!training?.questions.length) return { phase: 'empty' }
+  const { questions, sessionId, progress } = training
+  const correctCount = progress?.correctCount ?? 0
+  if (progress?.nextIndex === null) {
+    return {
+      questions,
+      sessionId,
+      correctCount,
+      index: questions.length - 1,
+      phase: 'finished',
+    }
+  }
   return {
-    ...training,
+    questions,
+    sessionId,
     phase: 'answering',
-    index: 0,
-    correctCount: 0,
-    selectedOptionId: null,
+    index: progress?.nextIndex ?? 0,
+    correctCount,
+    selectedOptionIds: [],
   }
 }
 
@@ -50,13 +71,15 @@ export function trainingReducer(
   action: TrainingAction,
 ): TrainingState {
   switch (action.type) {
+    case 'setup':
+      return { phase: 'setup' }
     case 'load':
       return { phase: 'loading' }
     case 'loaded':
       return createTraining(action.training)
     case 'loadFailed':
       return { phase: 'loadFailed', message: action.message }
-    case 'select':
+    case 'select': {
       if (
         state.phase !== 'answering' ||
         !state.questions[state.index].options.some(
@@ -64,15 +87,22 @@ export function trainingReducer(
         )
       )
         return state
-      return { ...state, selectedOptionId: action.optionId }
+      const selection = state.selectedOptionIds
+      const selectedOptionIds = state.questions[state.index].multiple
+        ? selection.includes(action.optionId)
+          ? selection.filter((id) => id !== action.optionId)
+          : [...selection, action.optionId]
+        : [action.optionId]
+      return { ...state, selectedOptionIds }
+    }
 
     case 'check': {
       if (
         (state.phase !== 'answering' && state.phase !== 'checkFailed') ||
-        state.selectedOptionId === null
+        state.selectedOptionIds.length === 0
       )
         return state
-      const { questions, sessionId, index, correctCount, selectedOptionId } =
+      const { questions, sessionId, index, correctCount, selectedOptionIds } =
         state
       return {
         phase: 'checking',
@@ -80,7 +110,7 @@ export function trainingReducer(
         sessionId,
         index,
         correctCount,
-        selectedOptionId,
+        selectedOptionIds,
       }
     }
 
@@ -90,6 +120,7 @@ export function trainingReducer(
         ...state,
         phase: 'checked',
         isCorrect: action.isCorrect,
+        review: action.review,
         correctCount: state.correctCount + Number(action.isCorrect),
       }
 
@@ -108,7 +139,7 @@ export function trainingReducer(
         sessionId,
         index: index + 1,
         correctCount,
-        selectedOptionId: null,
+        selectedOptionIds: [],
       }
     }
   }

@@ -4,10 +4,18 @@ import {
   answerRequestSchema,
   checkAnswerSchema,
   emptyPracticeSchema,
+  generatedSelectionSchema,
+  linkedPracticeSchema,
   practiceQuestionCount,
   practiceSchema,
+  savedTopicSchema,
 } from './schemas'
 import type { AnswerRequest, AnswerResult, Practice } from './types'
+import {
+  generationSettingsSchema,
+  practiceReviewSchema,
+} from '../model/schemas'
+import type { GenerationSettings } from '../model/types'
 
 export class TrainerHttpError extends Error {
   constructor(readonly status: number) {
@@ -47,13 +55,18 @@ export function createTrainerApi({
 }: Pick<NanoContext, 'apiBaseUrl'>) {
   const baseUrl = apiBaseUrl.replace(/\/+$/, '')
 
-  async function post(path: string, body: object, signal: AbortSignal) {
+  async function write(
+    path: string,
+    body: object | undefined,
+    signal: AbortSignal,
+    method: 'POST' | 'PUT' = 'POST',
+  ) {
     signal.throwIfAborted()
     const response = await fetch(baseUrl + path, {
-      method: 'POST',
+      method,
       credentials: 'include',
       headers: {
-        'Content-Type': 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         'X-SkillSprint-Request': '1',
       },
       body: JSON.stringify(body),
@@ -64,8 +77,25 @@ export function createTrainerApi({
   }
 
   return {
+    async loadPractice(sessionId: number, signal: AbortSignal) {
+      signal.throwIfAborted()
+      const response = await fetch(
+        `${baseUrl}/practice-sessions/${sessionId}`,
+        {
+          credentials: 'include',
+          cache: 'no-store',
+          signal,
+        },
+      )
+      signal.throwIfAborted()
+      const practice = await decode(response, linkedPracticeSchema, signal)
+      if (practice.id !== sessionId)
+        throw new InvalidTrainerResponseError('Unexpected practice session ID')
+      return practice
+    },
+
     async startPractice(signal: AbortSignal): Promise<Practice | null> {
-      const response = await post(
+      const response = await write(
         '/practice-sessions',
         { topic: 'JavaScript', count: practiceQuestionCount },
         signal,
@@ -79,18 +109,92 @@ export function createTrainerApi({
       return decode(response, practiceSchema, signal)
     },
 
+    async startGeneratedPractice(
+      settings: GenerationSettings,
+      signal: AbortSignal,
+    ): Promise<Practice> {
+      const { topic, difficulty } = generationSettingsSchema.parse(settings)
+      const response = await write(
+        '/practice-sessions',
+        {
+          mode: 'generated',
+          topic,
+          difficulty,
+          count: practiceQuestionCount,
+        },
+        signal,
+      )
+      const practice = await decode(response, practiceSchema, signal)
+      if (
+        practice.questions.length !== practiceQuestionCount ||
+        practice.questions.some(
+          (question) =>
+            !question.multiple ||
+            question.topic !== topic ||
+            question.difficulty !== difficulty,
+        )
+      ) {
+        throw new InvalidTrainerResponseError(
+          'Unexpected generated practice settings',
+        )
+      }
+      return practice
+    },
+
     async checkAnswer(
       answer: AnswerRequest,
       signal: AbortSignal,
     ): Promise<AnswerResult> {
       const { sessionId, questionId, optionId } =
         answerRequestSchema.parse(answer)
-      const response = await post(
+      const response = await write(
         `/questions/${questionId}/check`,
         { option_id: optionId, session_id: sessionId },
         signal,
       )
       return decode(response, checkAnswerSchema, signal)
+    },
+
+    async checkGeneratedAnswer(
+      selection: { sessionId: number; questionId: number; optionIds: number[] },
+      availableOptionIds: readonly number[],
+      signal: AbortSignal,
+    ) {
+      const { sessionId, questionId, optionIds } =
+        generatedSelectionSchema.parse(selection)
+      const response = await write(
+        `/practice-sessions/${sessionId}/answers`,
+        { question_id: questionId, option_ids: optionIds },
+        signal,
+      )
+      const review = await decode(response, practiceReviewSchema, signal)
+      if (
+        review.options.some(
+          (option) =>
+            !availableOptionIds.includes(option.id) ||
+            option.selected !== optionIds.includes(option.id),
+        )
+      ) {
+        throw new InvalidTrainerResponseError(
+          'Review does not match the submitted question and selections',
+        )
+      }
+      return review
+    },
+
+    async saveTopic(
+      sessionId: number,
+      questionId: number,
+      signal: AbortSignal,
+    ) {
+      const response = await write(
+        `/practice-sessions/${sessionId}/plan-topics/${questionId}`,
+        undefined,
+        signal,
+        'PUT',
+      )
+      const { plan_task_id } = await decode(response, savedTopicSchema, signal)
+      return plan_task_id
     },
   }
 }

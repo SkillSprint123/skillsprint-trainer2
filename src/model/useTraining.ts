@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import {
   createTrainerApi,
   InvalidTrainerResponseError,
@@ -6,6 +13,7 @@ import {
 } from '../api/trainerApi'
 import { isCorrectAnswer, questions } from './demoQuestions'
 import { createTraining, trainingReducer } from './training'
+import type { GenerationSettings, PracticeReview, TopicSave } from './types'
 
 const demo = { sessionId: null, questions }
 
@@ -23,7 +31,7 @@ function requestMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
-export function useTraining(apiBaseUrl: string) {
+export function useTraining(apiBaseUrl: string, linkedSessionId?: number) {
   const api = useMemo(() => {
     // The shell and Interview use /api for local demo mode.
     const baseUrl = apiBaseUrl.trim().replace(/\/+$/, '')
@@ -35,9 +43,15 @@ export function useTraining(apiBaseUrl: string) {
     trainingReducer,
     api !== null,
     (server): ReturnType<typeof trainingReducer> =>
-      server ? { phase: 'loading' } : createTraining(demo),
+      server
+        ? { phase: linkedSessionId === undefined ? 'setup' : 'loading' }
+        : createTraining(demo),
   )
   const activeRequest = useRef<AbortController | null>(null)
+  const topicRequests = useRef(new Map<number, AbortController>())
+  const [topicSaves, setTopicSaves] = useState<
+    Partial<Record<number, TopicSave>>
+  >({})
 
   const cancelRequest = useCallback(() => {
     const request = activeRequest.current
@@ -69,7 +83,7 @@ export function useTraining(apiBaseUrl: string) {
     [],
   )
 
-  const start = useCallback(() => {
+  function start(settings?: GenerationSettings) {
     cancelRequest()
     if (!api) {
       dispatch({ type: 'loaded', training: demo })
@@ -77,7 +91,10 @@ export function useTraining(apiBaseUrl: string) {
     }
     dispatch({ type: 'load' })
     void runRequest(
-      api.startPractice,
+      (signal) =>
+        settings
+          ? api.startGeneratedPractice(settings, signal)
+          : api.startPractice(signal),
       (practice) =>
         dispatch({
           type: 'loaded',
@@ -88,34 +105,80 @@ export function useTraining(apiBaseUrl: string) {
       (error) =>
         dispatch({
           type: 'loadFailed',
-          message: requestMessage(
-            error,
-            'Не удалось загрузить вопросы и варианты ответов. Попробуй ещё раз.',
-          ),
+          message:
+            settings &&
+            error instanceof TrainerHttpError &&
+            error.status === 503
+              ? 'AI не смог подготовить вопросы. Повтори попытку или выбери готовые вопросы.'
+              : requestMessage(
+                  error,
+                  settings
+                    ? 'Не удалось сгенерировать вопросы по этой теме. Попробуй ещё раз.'
+                    : 'Не удалось загрузить вопросы и варианты ответов. Попробуй ещё раз.',
+                ),
         }),
     )
-  }, [api, cancelRequest, runRequest])
+  }
+
+  const restore = useCallback(
+    (sessionId: number) => {
+      if (!api) return
+      cancelRequest()
+      dispatch({ type: 'load' })
+      void runRequest(
+        (signal) => api.loadPractice(sessionId, signal),
+        ({ id, questions, progress }) =>
+          dispatch({
+            type: 'loaded',
+            training: { sessionId: id, questions, progress },
+          }),
+        (error) =>
+          dispatch({
+            type: 'loadFailed',
+            message:
+              error instanceof TrainerHttpError && error.status === 404
+                ? 'Тренировка недоступна. Можно начать новую по этой теме.'
+                : requestMessage(
+                    error,
+                    'Не удалось открыть тренировку. Попробуй ещё раз.',
+                  ),
+          }),
+      )
+    },
+    [api, cancelRequest, runRequest],
+  )
 
   useEffect(() => {
-    if (api) start()
-    return cancelRequest
-  }, [api, cancelRequest, start])
+    const pending = topicRequests.current
+    if (linkedSessionId !== undefined) restore(linkedSessionId)
+    return () => {
+      cancelRequest()
+      pending.forEach((controller) => controller.abort())
+      pending.clear()
+    }
+  }, [api, cancelRequest, linkedSessionId, restore])
+
+  function setup() {
+    cancelRequest()
+    dispatch({ type: 'setup' })
+  }
 
   function check() {
     if (
       activeRequest.current ||
       (training.phase !== 'answering' && training.phase !== 'checkFailed') ||
-      training.selectedOptionId === null
+      training.selectedOptionIds.length === 0
     )
       return
 
-    const questionId = training.questions[training.index].id
-    const optionId = training.selectedOptionId
+    const question = training.questions[training.index]
+    const optionIds = training.selectedOptionIds
+    const optionId = optionIds[0]
     if (!api) {
       dispatch({ type: 'check' })
       dispatch({
         type: 'checked',
-        isCorrect: isCorrectAnswer(questionId, optionId),
+        isCorrect: isCorrectAnswer(question.id, optionId),
       })
       return
     }
@@ -124,8 +187,25 @@ export function useTraining(apiBaseUrl: string) {
     dispatch({ type: 'check' })
     // A retry sends the same selection and session ID, even if the first response was lost.
     void runRequest(
-      (signal) => api.checkAnswer({ sessionId, questionId, optionId }, signal),
-      ({ isCorrect }) => dispatch({ type: 'checked', isCorrect }),
+      async (
+        signal,
+      ): Promise<{ isCorrect: boolean; review?: PracticeReview }> => {
+        if (!question.multiple)
+          return api.checkAnswer(
+            { sessionId, questionId: question.id, optionId },
+            signal,
+          )
+        const review = await api.checkGeneratedAnswer(
+          { sessionId, questionId: question.id, optionIds },
+          question.options.map(({ id }) => id),
+          signal,
+        )
+        return { isCorrect: review.isCorrect, review }
+      },
+      ({ isCorrect, review }) => {
+        dispatch({ type: 'checked', isCorrect, review })
+        window.dispatchEvent(new Event('skillsprint:progress'))
+      },
       (error) =>
         dispatch({
           type: 'checkFailed',
@@ -137,5 +217,61 @@ export function useTraining(apiBaseUrl: string) {
     )
   }
 
-  return { training, dispatch, start, check }
+  const reviewQuestion =
+    training.phase === 'checked'
+      ? training.questions[training.index].id
+      : undefined
+  const topicSave =
+    reviewQuestion === undefined ? undefined : topicSaves[reviewQuestion]
+
+  async function saveTopic() {
+    if (
+      !api ||
+      training.phase !== 'checked' ||
+      training.sessionId === null ||
+      training.isCorrect ||
+      !training.review?.topic ||
+      training.review.planTaskId ||
+      reviewQuestion === undefined ||
+      topicSave?.phase === 'saved' ||
+      topicRequests.current.has(reviewQuestion)
+    )
+      return
+
+    const controller = new AbortController()
+    topicRequests.current.set(reviewQuestion, controller)
+    const showSave = (value: TopicSave) => {
+      setTopicSaves((current) => ({ ...current, [reviewQuestion]: value }))
+    }
+    showSave({ phase: 'saving' })
+    try {
+      await api.saveTopic(training.sessionId, reviewQuestion, controller.signal)
+      if (controller.signal.aborted) return
+      showSave({ phase: 'saved' })
+      window.dispatchEvent(new Event('skillsprint:progress'))
+    } catch (error) {
+      if (controller.signal.aborted) return
+      showSave({
+        phase: 'failed',
+        message: requestMessage(
+          error,
+          'Не удалось сохранить тему. Попробуй ещё раз.',
+        ),
+      })
+    } finally {
+      if (topicRequests.current.get(reviewQuestion) === controller)
+        topicRequests.current.delete(reviewQuestion)
+    }
+  }
+
+  return {
+    training,
+    dispatch,
+    start,
+    setup,
+    restore,
+    check,
+    topicSave,
+    saveTopic,
+  }
 }
