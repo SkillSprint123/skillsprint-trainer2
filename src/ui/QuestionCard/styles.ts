@@ -1,5 +1,5 @@
 import type { css } from 'goober'
-import { actionButton, focusOutline, panel } from '../../styles/styles'
+import { actionButton, panel, secondaryButton } from '../../styles/styles'
 import { tokens } from '../../styles/tokens'
 
 const colors = tokens.colors
@@ -15,7 +15,7 @@ export function createQuestionCardStyles(
     meta: generate({
       display: 'flex',
       justifyContent: 'space-between',
-      alignItems: 'flex-start',
+      alignItems: 'center',
       gap: '8px',
       minHeight: '30px',
       color: colors.muted,
@@ -38,10 +38,12 @@ export function createQuestionCardStyles(
       height: '6px',
       borderRadius: '3px',
       backgroundColor: colors.track,
+      overflow: 'hidden',
     }),
     fill: generate({
       height: '100%',
       width: `${progress * 100}%`,
+      borderRadius: 'inherit',
       backgroundColor: colors.accent,
     }),
     question: generate({
@@ -51,6 +53,7 @@ export function createQuestionCardStyles(
       lineHeight: '31px',
       fontWeight: 600,
       fontOpticalSizing: 'none',
+      textWrap: 'balance',
       overflowWrap: 'anywhere',
       whiteSpace: 'pre-wrap',
     }),
@@ -85,16 +88,19 @@ export function createQuestionCardStyles(
     }),
     actions: generate({
       display: 'flex',
-      justifyContent: 'space-between',
+      flexWrap: 'wrap',
       alignItems: 'center',
-      gap: '12px',
+      gap: '10px 12px',
       marginTop: '22px',
+      paddingTop: '16px',
+      borderTop: `1px solid ${colors.track}`,
       [tokens.narrow]: {
         flexDirection: 'column',
         alignItems: 'stretch',
       },
     }),
     feedback: generate({
+      flexBasis: '100%',
       margin: 0,
       color: failed
         ? colors.incorrect.text
@@ -116,22 +122,9 @@ export function createQuestionCardStyles(
     }),
     icon: generate({
       display: 'block',
-      flex: '0 0 17px',
-      height: '17px',
-      '& > img': { display: 'block', maxWidth: 'none' },
+      flex: '0 0 18px',
+      'button:disabled &': { display: 'none' },
     }),
-    restart: generate({
-      display: 'block',
-      margin: '14px 0 0 auto',
-      padding: '4px 0',
-      border: 0,
-      background: 'transparent',
-      color: colors.accent,
-      textDecoration: 'underline',
-      font: 'inherit',
-      fontSize: '14px',
-      cursor: 'pointer',
-      '&:focus-visible': focusOutline,
-    }),
+    restart: generate(secondaryButton),
   }
 }

@@ -60,10 +60,7 @@ export function QuestionCard({
     ? result
       ? 'Верно!'
       : 'Неверно'
-    : (error ??
-      (pending
-        ? 'Ждём результат проверки с сервера…'
-        : 'Понимание важнее скорости'))
+    : (error ?? (pending ? 'Ждём результат проверки с сервера…' : null))
 
   return (
     <section className={styles.card} aria-labelledby={questionId}>
@@ -134,10 +131,15 @@ export function QuestionCard({
         />
       )}
       <div className={styles.actions}>
-        {(!question.multiple || pending || error) && (
+        {feedback && (!question.multiple || pending || error) && (
           <p className={styles.feedback} role={error ? 'alert' : 'status'}>
             {feedback}
           </p>
+        )}
+        {(question.multiple || pending || error) && (
+          <button type="button" className={styles.restart} onClick={onRestart}>
+            {question.multiple ? 'К настройкам тренировки' : 'Начать заново'}
+          </button>
         )}
         <button
           type="button"
@@ -146,16 +148,17 @@ export function QuestionCard({
           onClick={onAction}
         >
           {action}
-          <span className={styles.icon} aria-hidden="true">
-            <img src={arrow} width="24" height="24" alt="" />
-          </span>
+          {!pending && (
+            <img
+              className={styles.icon}
+              src={arrow}
+              width="18"
+              height="18"
+              alt=""
+            />
+          )}
         </button>
       </div>
-      {(question.multiple || pending || error) && (
-        <button type="button" className={styles.restart} onClick={onRestart}>
-          {question.multiple ? 'К настройкам тренировки' : 'Начать заново'}
-        </button>
-      )}
     </section>
   )
 }

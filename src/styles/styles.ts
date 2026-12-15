@@ -38,8 +38,9 @@ export const focusOutline = {
 
 export const actionButton = {
   appearance: 'none',
-  border: 0,
-  borderRadius: '13px',
+  boxSizing: 'border-box',
+  border: '1px solid transparent',
+  borderRadius: '10px',
   backgroundColor: tokens.colors.accent,
   color: tokens.colors.surface,
   cursor: 'pointer',
@@ -47,19 +48,35 @@ export const actionButton = {
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
-  gap: '8px',
+  gap: '9px',
   minHeight: '44px',
   maxWidth: '100%',
   padding: '8px 16px',
   font: 'inherit',
   fontSize: '14px',
   lineHeight: '21px',
-  fontWeight: 500,
-  // Match the Figma label width with the locally bundled variable font.
-  fontVariationSettings: '"opsz" 32',
+  fontWeight: 600,
+  textAlign: 'center',
+  transition: 'background-color 140ms ease, border-color 140ms ease',
+  '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+  '&:hover:not(:disabled)': { backgroundColor: tokens.colors.accentHover },
+  '&:active:not(:disabled)': { backgroundColor: '#1e4f82' },
   '&:focus-visible': focusOutline,
   '&:disabled': {
-    opacity: tokens.disabledOpacity,
+    backgroundColor: tokens.colors.track,
+    color: '#526479',
     cursor: 'default',
   },
+} satisfies CSSAttribute
+
+export const secondaryButton = {
+  ...actionButton,
+  backgroundColor: tokens.colors.surface,
+  color: tokens.colors.accentHover,
+  borderColor: tokens.colors.controlBorder,
+  '&:hover:not(:disabled)': {
+    backgroundColor: tokens.colors.selected,
+    borderColor: '#a8bed6',
+  },
+  '&:active:not(:disabled)': { backgroundColor: '#ddeafb' },
 } satisfies CSSAttribute

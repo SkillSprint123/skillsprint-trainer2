@@ -40,14 +40,16 @@ export function AnswerOption({
   return (
     <label className={styles.row} data-tone={tone}>
       <input
-        className={multiple ? styles.checkbox : styles.input}
+        className={styles.input}
         type={multiple ? 'checkbox' : 'radio'}
         name={name}
         value={option.id}
         checked={selected}
         onChange={() => onSelect(option.id)}
       />
-      {!multiple && (
+      {multiple ? (
+        <span className={styles.checkbox} aria-hidden="true" />
+      ) : (
         <span className={styles.letter} aria-hidden="true">
           {letter}
         </span>

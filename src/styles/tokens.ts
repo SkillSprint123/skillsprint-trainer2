@@ -5,8 +5,11 @@ export const tokens = {
     text: '#263b52',
     muted: '#788597',
     accent: '#2e70b2',
+    accentHover: '#255e99',
     selected: '#eaf2fb',
     track: '#edf1f6',
+    controlBorder: '#d8e2ee',
+    indicatorBorder: '#657b95',
     correct: { background: '#eaf6ef', border: '#438360', text: '#23563b' },
     incorrect: { background: '#fff0ee', border: '#bc6862', text: '#8d3833' },
   },
@@ -14,6 +17,5 @@ export const tokens = {
   cardPadding: '23px',
   cardRadius: '24px',
   cardGap: '18px',
-  disabledOpacity: 0.45,
   narrow: '@container (max-width: 430px)',
 } as const

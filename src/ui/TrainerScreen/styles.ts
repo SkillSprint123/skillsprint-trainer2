@@ -1,5 +1,10 @@
 import type { css, CSSAttribute } from 'goober'
-import { actionButton, focusOutline, panel } from '../../styles/styles'
+import {
+  actionButton,
+  focusOutline,
+  panel,
+  secondaryButton,
+} from '../../styles/styles'
 import { tokens } from '../../styles/tokens'
 
 export function createTrainerScreenStyles(generate: typeof css) {
@@ -49,13 +54,7 @@ export function createTrainerScreenStyles(generate: typeof css) {
       lineHeight: '21px',
     }),
     restart: generate(actionButton),
-    secondary: generate({
-      ...actionButton,
-      backgroundColor: tokens.colors.surface,
-      color: tokens.colors.accent,
-      boxShadow: `inset 0 0 0 1px ${tokens.colors.track}`,
-      '&:hover:not(:disabled)': { backgroundColor: tokens.colors.selected },
-    }),
+    secondary: generate(secondaryButton),
     fields: generate({
       display: 'grid',
       gridTemplateColumns: 'minmax(0, 1fr) minmax(128px, 0.4fr)',

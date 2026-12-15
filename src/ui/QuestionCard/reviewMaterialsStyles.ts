@@ -1,5 +1,5 @@
 import type { css } from 'goober'
-import { actionButton, focusOutline } from '../../styles/styles'
+import { focusOutline, secondaryButton } from '../../styles/styles'
 import { tokens } from '../../styles/tokens'
 
 const colors = tokens.colors
@@ -75,13 +75,17 @@ export function createReviewMaterialsStyles(generate: typeof css) {
       overflowWrap: 'anywhere',
     }),
     save: generate({
-      ...actionButton,
+      ...secondaryButton,
       padding: '7px 10px',
       border: '1px solid #aac2dc',
       borderRadius: '8px',
       color: '#235789',
       backgroundColor: colors.surface,
-      '&:hover:not([aria-disabled="true"])': { borderColor: colors.accent },
+      '&:hover:not([aria-disabled="true"])': {
+        backgroundColor: colors.selected,
+        borderColor: colors.accent,
+      },
+      '&[aria-disabled="true"]': { backgroundColor: colors.surface },
       '&[aria-busy="true"]': { cursor: 'wait', opacity: 0.75 },
       '&[data-saved="true"]': {
         color: colors.correct.text,
